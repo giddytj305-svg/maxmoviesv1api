@@ -1,0 +1,32 @@
+{
+  "name": "maxmovies-api",
+  "version": "1.0.0",
+  "description": "MaxMovies API - Hybrid REST API powered by MovieBox and Cinemax",
+  "type": "module",
+  "main": "api/index.js",
+  "scripts": {
+    "start": "node api/index.js",
+    "dev": "node --watch api/index.js"
+  },
+  "keywords": [
+    "maxmovies",
+    "express",
+    "api",
+    "vercel",
+    "moviebox",
+    "cinemax"
+  ],
+  "author": "Max",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "axios": "^1.8.4",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0"
+  }
+}
+
