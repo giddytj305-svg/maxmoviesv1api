@@ -78,6 +78,51 @@ function parseTargetUrl(rawUrl) {
   return parsed.toString();
 }
 
+const EXTENSION_MIME_TYPES = {
+  '.m3u8': 'application/vnd.apple.mpegurl',
+  '.ts': 'video/mp2t',
+  '.mpd': 'application/dash+xml',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mkv': 'video/x-matroska',
+  '.srt': 'text/plain; charset=utf-8',
+  '.vtt': 'text/vtt; charset=utf-8',
+};
+
+/**
+ * Resolves an accurate Content-Type for media and subtitle responses.
+ * Uses the upstream Content-Type unless missing or generic octet-stream for a known extension.
+ * @param {string|undefined} upstreamType
+ * @param {string} targetUrl
+ * @returns {string}
+ */
+function resolveContentType(upstreamType, targetUrl) {
+  const normalized = typeof upstreamType === 'string' ? upstreamType.trim() : '';
+  const isGeneric =
+    !normalized ||
+    normalized.toLowerCase().startsWith('application/octet-stream') ||
+    normalized.toLowerCase().startsWith('binary/octet-stream');
+
+  if (!isGeneric) {
+    return normalized;
+  }
+
+  try {
+    const { pathname } = new URL(targetUrl);
+    const lowerPath = pathname.toLowerCase();
+    for (const [ext, mime] of Object.entries(EXTENSION_MIME_TYPES)) {
+      if (lowerPath.endsWith(ext)) {
+        return mime;
+      }
+    }
+  } catch {
+    // Fall through to upstream or default
+  }
+
+  return normalized || 'video/mp4';
+}
+
 /**
  * Streams remote media or subtitle content directly to the client with CORS and Range support.
  */
@@ -86,28 +131,41 @@ export async function proxyMedia(req, res, next) {
   const targetUrl = parseTargetUrl(rawUrl);
 
   try {
+    const requestHeaders = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      'Accept-Encoding': 'identity',
+      Referer: `${env.movieboxLegacyUrl}/`,
+      Origin: env.movieboxLegacyUrl,
+    };
+
+    if (req.headers.range) {
+      requestHeaders.Range = req.headers.range;
+    }
+
     const upstreamResponse = await axios({
       method: req.method === 'HEAD' ? 'HEAD' : 'GET',
       url: targetUrl,
       responseType: 'stream',
+      decompress: false,
       timeout: 15000,
       maxRedirects: 5,
       validateStatus: (status) => status >= 200 && status < 400,
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Referer: `${env.movieboxLegacyUrl}/`,
-        Origin: env.movieboxLegacyUrl,
-        ...(req.headers.range ? { Range: req.headers.range } : {}),
-      },
+      headers: requestHeaders,
     });
 
+    const contentType = resolveContentType(upstreamResponse.headers['content-type'], targetUrl);
+    const isTextOrManifest =
+      /mpegurl|dash\+xml|^text\//i.test(contentType) && upstreamResponse.status !== 206;
+
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type, Accept, Origin');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Content-Length, Accept-Ranges, Content-Type');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.setHeader('Content-Type', upstreamResponse.headers['content-type'] || 'video/mp4');
+    res.setHeader('Content-Type', contentType);
 
     const passthroughHeaders = [
-      'content-length',
+      ...(isTextOrManifest ? [] : ['content-length']),
       'content-range',
       'accept-ranges',
       'cache-control',
@@ -121,7 +179,7 @@ export async function proxyMedia(req, res, next) {
       }
     }
 
-    const statusCode = upstreamResponse.status === 206 ? 206 : upstreamResponse.status;
+    const statusCode = upstreamResponse.status;
     if (statusCode === 206 && !upstreamResponse.headers['accept-ranges']) {
       res.setHeader('Accept-Ranges', 'bytes');
     }

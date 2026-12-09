@@ -34,6 +34,7 @@ const corsOptions = {
     'Content-Length',
     'Content-Range',
     'Accept-Ranges',
+    'Content-Type',
     'Allow',
     'RateLimit-Limit',
     'RateLimit-Remaining',
