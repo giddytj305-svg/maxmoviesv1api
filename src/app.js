@@ -1,16 +1,21 @@
 import cors from 'cors';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import movieRoutes from './modules/movies/movie.routes.js';
 import musicRoutes from './modules/music/music.routes.js';
 import newsRoutes from './modules/news/news.routes.js';
 import novelsRoutes from './modules/novels/novels.routes.js';
+import proxyRoutes from './modules/proxy/proxy.routes.js';
 import sportsRoutes from './modules/sports/sports.routes.js';
 import tvRoutes from './modules/tv/tv.routes.js';
 import { methodNotAllowed, sendSuccess } from './utils/response.js';
 
 const app = express();
+
+// Trust Vercel / reverse-proxy X-Forwarded-For headers for accurate per-IP rate limiting
+app.set('trust proxy', 1);
 
 const corsOptions = {
   origin: '*',
@@ -25,10 +30,31 @@ const corsOptions = {
     'Cache-Control',
     'Pragma',
   ],
-  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Allow'],
+  exposedHeaders: [
+    'Content-Length',
+    'Content-Range',
+    'Accept-Ranges',
+    'Allow',
+    'RateLimit-Limit',
+    'RateLimit-Remaining',
+    'RateLimit-Reset',
+  ],
   maxAge: 86400,
   optionsSuccessStatus: 204,
 };
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    code: 429,
+    success: false,
+    developer: 'Max',
+    message: 'Too many requests. Please try again in 15 minutes.',
+  },
+});
 
 app.disable('x-powered-by');
 
@@ -54,6 +80,9 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Throttle API requests globally to protect upstream providers and Vercel quota
+app.use('/api', apiLimiter);
+
 const getSystemMetadata = () => ({
   name: 'MaxMovies API',
   version: 'v1',
@@ -69,6 +98,7 @@ const getSystemMetadata = () => ({
     episodes: '/api/episodes',
     downloads: '/api/downloads',
     subtitles: '/api/subtitles',
+    proxy: '/api/proxy',
     tv: '/api/tv/channels',
     sports: '/api/sports/home',
     music: '/api/music/search',
@@ -92,7 +122,8 @@ app.route('/api/v1').get((_req, res) => sendSuccess(res, getSystemMetadata())).a
 app.route('/api/health').get(healthHandler).all(methodNotAllowed(['GET']));
 app.route('/api/v1/health').get(healthHandler).all(methodNotAllowed(['GET']));
 
-// Primary /api routes (movies, series, streaming, downloads, subtitles + additional content)
+// Media streaming proxy & primary /api routes
+app.use('/api/proxy', proxyRoutes);
 app.use('/api', movieRoutes);
 app.use('/api/tv', tvRoutes);
 app.use('/api/sports', sportsRoutes);
@@ -101,6 +132,7 @@ app.use('/api/novels', novelsRoutes);
 app.use('/api/news', newsRoutes);
 
 // Preserved /api/v1 routes for backwards compatibility
+app.use('/api/v1/proxy', proxyRoutes);
 app.use('/api/v1/movies', movieRoutes);
 app.use('/api/v1/tv', tvRoutes);
 app.use('/api/v1/sports', sportsRoutes);

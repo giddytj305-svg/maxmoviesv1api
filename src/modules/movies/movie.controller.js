@@ -44,6 +44,29 @@ export async function getMovieDetails(req, res) {
   return sendSuccess(res, data);
 }
 
+function toProxyUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return rawUrl;
+  return `/api/proxy?url=${encodeURIComponent(rawUrl)}`;
+}
+
+function rewritePlaybackUrls(data) {
+  return {
+    ...data,
+    streams: Array.isArray(data.streams)
+      ? data.streams.map((stream) => ({
+          ...stream,
+          url: toProxyUrl(stream.url),
+        }))
+      : [],
+    subtitles: Array.isArray(data.subtitles)
+      ? data.subtitles.map((sub) => ({
+          ...sub,
+          url: toProxyUrl(sub.url),
+        }))
+      : [],
+  };
+}
+
 export async function getSources(req, res) {
   const id = requireStringParam(req.query.id ?? req.query.subjectId, 'id');
   const detailPath = typeof req.query.detailPath === 'string' ? req.query.detailPath.trim() : undefined;
@@ -55,7 +78,7 @@ export async function getSources(req, res) {
   }
 
   const data = await movieboxService.resolveSources({ id, detailPath, season, episode });
-  return sendSuccess(res, data);
+  return sendSuccess(res, rewritePlaybackUrls(data));
 }
 
 export async function getEpisodeSources(req, res) {
@@ -72,7 +95,7 @@ export async function getEpisodeSources(req, res) {
   const episode = parseIntParam(req.query.episode, 1, 'episode', 1);
 
   const data = await movieboxService.resolveEpisode({ id, detailPath, season, episode });
-  return sendSuccess(res, data);
+  return sendSuccess(res, rewritePlaybackUrls(data));
 }
 
 export async function getDownloads(req, res) {
@@ -100,7 +123,15 @@ export async function getSubtitles(req, res) {
   }
 
   const data = await movieboxService.resolveSubtitles({ id, detailPath, season, episode });
-  return sendSuccess(res, data);
+  return sendSuccess(res, {
+    ...data,
+    subtitles: Array.isArray(data.subtitles)
+      ? data.subtitles.map((sub) => ({
+          ...sub,
+          url: toProxyUrl(sub.url),
+        }))
+      : [],
+  });
 }
 
 export async function getLegacyPlay(req, res) {

@@ -42,6 +42,7 @@ maxxmoviesapi/
 │   │   ├── sports/                      # sports.routes.js, sports.controller.js
 │   │   ├── music/                       # music.routes.js, music.controller.js
 │   │   ├── novels/                      # novels.routes.js, novels.controller.js
+│   │   ├── proxy/                       # proxy.routes.js, proxy.controller.js
 │   │   └── news/                        # news.routes.js, news.controller.js
 │   └── utils/
 │       ├── cache.js                     # Bounded TTL in-memory cache for metadata only
@@ -87,9 +88,10 @@ maxxmoviesapi/
 | `400` | Validation error (missing, empty, or invalid query/path parameter) |
 | `404` | Resource or route not found (e.g., invalid title ID or unavailable season/episode) |
 | `405` | Unsupported HTTP method (e.g., `POST` on a `GET`-only route) |
+| `429` | Rate limit exceeded (`100` requests per `15` minutes per IP) |
 | `500` | Unexpected internal error (sanitized, no stack traces) |
 | `502` | Upstream provider failure or malformed upstream response |
-| `504` | Upstream provider request timed out (`15000 ms`) |
+| `504` | Upstream provider request timed out (`12000 ms`) |
 
 ---
 
@@ -198,9 +200,21 @@ curl "http://localhost:3000/api/detail?id=3089349649006742360"
 
 ---
 
-### 3. Streaming (Playback)
+### 3. Streaming (Playback & Media Proxy)
 
-Playback URLs are always fetched fresh from `moviebox.playback` and are never permanently cached. Each stream includes `downloadable: boolean` so the frontend can distinguish playable streams from permitted downloads.
+Playback URLs are always fetched fresh from `moviebox.playback` and are never permanently cached. Stream and subtitle URLs in `/api/sources`, `/api/episodes`, and `/api/subtitles` are returned as `/api/proxy?url=...` paths to bypass browser CORS/CORB restrictions while supporting HTTP `Range` (`206 Partial Content`) seeking.
+
+#### Media Proxy (`GET /api/proxy`)
+
+Streams remote media and subtitles directly to the client using Node.js streams (no full-file buffering), forwards `Range` headers, enforces SSRF protections (rejects local/private IPs), and spoofs MovieBox `Referer`/`Origin` headers.
+
+| Query Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| `url` | encoded HTTP(S) URL | Yes | Upstream media or subtitle URL |
+
+```bash
+curl -H "Range: bytes=0-1023" "http://localhost:3000/api/proxy?url=ENCODED_MEDIA_URL"
+```
 
 #### Movie Playback Sources (`GET /api/sources`)
 
@@ -229,7 +243,7 @@ curl "http://localhost:3000/api/sources?id=5608459269503862552"
     "streams": [
       {
         "id": "7013019403290036840",
-        "url": "https://bcdnxw.hakunaymatata.com/resource/...mp4?sign=...&t=...",
+        "url": "/api/proxy?url=https%3A%2F%2Fbcdnxw.hakunaymatata.com%2F...",
         "label": "360p",
         "format": "MP4",
         "resolution": 360,
@@ -238,7 +252,7 @@ curl "http://localhost:3000/api/sources?id=5608459269503862552"
       },
       {
         "id": "3770427671583279720",
-        "url": "https://bcdnxw.hakunaymatata.com/resource/...mp4?sign=...&t=...",
+        "url": "/api/proxy?url=https%3A%2F%2Fbcdnxw.hakunaymatata.com%2F...",
         "label": "480p",
         "format": "MP4",
         "resolution": 480,
