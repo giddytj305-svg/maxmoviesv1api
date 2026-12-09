@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../utils/response.js';
+import { asyncHandler, methodNotAllowed } from '../../utils/response.js';
 import { searchMusic } from './music.controller.js';
 
 const router = Router();
 
-router.get('/search', asyncHandler(searchMusic));
+router.route('/search').get(asyncHandler(searchMusic)).all(methodNotAllowed(['GET']));
 
 export default router;
-

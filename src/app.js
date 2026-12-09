@@ -8,7 +8,7 @@ import newsRoutes from './modules/news/news.routes.js';
 import novelsRoutes from './modules/novels/novels.routes.js';
 import sportsRoutes from './modules/sports/sports.routes.js';
 import tvRoutes from './modules/tv/tv.routes.js';
-import { sendSuccess } from './utils/response.js';
+import { methodNotAllowed, sendSuccess } from './utils/response.js';
 
 const app = express();
 
@@ -22,32 +22,49 @@ const getSystemMetadata = () => ({
   name: 'MaxMovies API',
   version: 'v1',
   status: 'operational',
-  providers: {
-    moviesAndSeries: 'MovieBox',
-    liveTvSportsMusicNovelsNews: 'Cinemax',
-  },
+  primaryProvider: 'Cinemax',
   endpoints: {
-    root: '/api/v1',
-    health: '/api/v1/health',
-    movies: '/api/v1/movies',
-    tv: '/api/v1/tv',
-    sports: '/api/v1/sports',
-    music: '/api/v1/music',
-    novels: '/api/v1/novels',
-    news: '/api/v1/news',
+    health: '/api/health',
+    home: '/api/home',
+    trending: '/api/trending',
+    search: '/api/search',
+    detail: '/api/detail',
+    sources: '/api/sources',
+    episodes: '/api/episodes',
+    downloads: '/api/downloads',
+    subtitles: '/api/subtitles',
+    tv: '/api/tv/channels',
+    sports: '/api/sports/home',
+    music: '/api/music/search',
+    novels: '/api/novels/search',
+    news: '/api/news',
+    v1Base: '/api/v1',
   },
   timestamp: new Date().toISOString(),
 });
 
-app.get('/', (_req, res) => sendSuccess(res, getSystemMetadata()));
-app.get('/api/v1', (_req, res) => sendSuccess(res, getSystemMetadata()));
-app.get('/api/v1/health', (_req, res) =>
+const healthHandler = (_req, res) =>
   sendSuccess(res, {
     status: 'healthy',
     timestamp: new Date().toISOString(),
-  })
-);
+  });
 
+app.route('/').get((_req, res) => sendSuccess(res, getSystemMetadata())).all(methodNotAllowed(['GET']));
+app.route('/api').get((_req, res) => sendSuccess(res, getSystemMetadata())).all(methodNotAllowed(['GET']));
+app.route('/api/v1').get((_req, res) => sendSuccess(res, getSystemMetadata())).all(methodNotAllowed(['GET']));
+
+app.route('/api/health').get(healthHandler).all(methodNotAllowed(['GET']));
+app.route('/api/v1/health').get(healthHandler).all(methodNotAllowed(['GET']));
+
+// Primary /api routes (movies, series, streaming, downloads, subtitles + additional content)
+app.use('/api', movieRoutes);
+app.use('/api/tv', tvRoutes);
+app.use('/api/sports', sportsRoutes);
+app.use('/api/music', musicRoutes);
+app.use('/api/novels', novelsRoutes);
+app.use('/api/news', newsRoutes);
+
+// Preserved /api/v1 routes for backwards compatibility
 app.use('/api/v1/movies', movieRoutes);
 app.use('/api/v1/tv', tvRoutes);
 app.use('/api/v1/sports', sportsRoutes);
@@ -59,4 +76,3 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
-

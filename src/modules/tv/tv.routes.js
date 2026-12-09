@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../utils/response.js';
+import { asyncHandler, methodNotAllowed } from '../../utils/response.js';
 import { getLiveTvChannels } from './tv.controller.js';
 
 const router = Router();
 
-router.get('/channels', asyncHandler(getLiveTvChannels));
+router.route('/channels').get(asyncHandler(getLiveTvChannels)).all(methodNotAllowed(['GET']));
 
 export default router;
-

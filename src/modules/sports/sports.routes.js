@@ -1,11 +1,10 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../utils/response.js';
+import { asyncHandler, methodNotAllowed } from '../../utils/response.js';
 import { getSportsChannels, getSportsHome } from './sports.controller.js';
 
 const router = Router();
 
-router.get('/home', asyncHandler(getSportsHome));
-router.get('/channels', asyncHandler(getSportsChannels));
+router.route('/home').get(asyncHandler(getSportsHome)).all(methodNotAllowed(['GET']));
+router.route('/channels').get(asyncHandler(getSportsChannels)).all(methodNotAllowed(['GET']));
 
 export default router;
-

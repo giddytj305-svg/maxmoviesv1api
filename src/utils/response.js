@@ -24,9 +24,9 @@ export class AppError extends Error {
  */
 export function sendSuccess(res, data, code = 200) {
   return res.status(code).json({
-    developer: DEVELOPER_NAME,
-    success: true,
     code,
+    success: true,
+    developer: DEVELOPER_NAME,
     data,
   });
 }
@@ -36,15 +36,13 @@ export function sendSuccess(res, data, code = 200) {
  * @param {import('express').Response} res
  * @param {string} message
  * @param {number} [code=500]
- * @param {*} [data=null]
  */
-export function sendError(res, message, code = 500, data = null) {
+export function sendError(res, message, code = 500) {
   return res.status(code).json({
-    developer: DEVELOPER_NAME,
-    success: false,
     code,
+    success: false,
+    developer: DEVELOPER_NAME,
     message,
-    data,
   });
 }
 
@@ -56,6 +54,23 @@ export function sendError(res, message, code = 500, data = null) {
 export function asyncHandler(fn) {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+/**
+ * Middleware factory returning HTTP 405 Method Not Allowed for unsupported methods.
+ * @param {string[]} [allowedMethods=['GET']]
+ * @returns {import('express').RequestHandler}
+ */
+export function methodNotAllowed(allowedMethods = ['GET']) {
+  const allowHeader = allowedMethods.join(', ');
+  return (req, res) => {
+    res.set('Allow', allowHeader);
+    return sendError(
+      res,
+      `Method ${req.method} is not allowed on ${req.originalUrl}. Allowed: ${allowHeader}`,
+      405
+    );
   };
 }
 

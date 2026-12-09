@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { asyncHandler } from '../../utils/response.js';
+import { asyncHandler, methodNotAllowed } from '../../utils/response.js';
 import {
   getNovelChapterContent,
   getNovelChapters,
@@ -8,9 +8,8 @@ import {
 
 const router = Router();
 
-router.get('/search', asyncHandler(searchNovels));
-router.get('/chapters', asyncHandler(getNovelChapters));
-router.get('/chapter', asyncHandler(getNovelChapterContent));
+router.route('/search').get(asyncHandler(searchNovels)).all(methodNotAllowed(['GET']));
+router.route('/chapters').get(asyncHandler(getNovelChapters)).all(methodNotAllowed(['GET']));
+router.route('/chapter').get(asyncHandler(getNovelChapterContent)).all(methodNotAllowed(['GET']));
 
 export default router;
-
