@@ -59,7 +59,7 @@ const env = Object.freeze({
     process.env.CINEMAX_URL,
     'https://cinemax-tria-jmbmav4k.manus.space'
   ),
-  upstreamTimeoutMs: 15000,
+  upstreamTimeoutMs: 9000,
 });
 
 export default env;

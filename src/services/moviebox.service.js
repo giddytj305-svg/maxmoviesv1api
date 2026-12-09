@@ -202,12 +202,46 @@ export async function getPlayback({ subjectId, detailPath, season, episode }) {
 
 /**
  * Validates season/episode against title type and detail.seasons metadata, then fetches playback.
- * @param {{ id: string, season?: number, episode?: number, requireSeries?: boolean }} params
+ * Uses cached detail or optional caller-supplied detailPath fast-path to avoid extra latency.
+ * @param {{ id: string, detailPath?: string, season?: number, episode?: number, requireSeries?: boolean }} params
  */
-async function resolvePlaybackContext({ id, season, episode, requireSeries = false }) {
-  const detail = await getDetail(id);
+async function resolvePlaybackContext({ id, detailPath: suppliedDetailPath, season, episode, requireSeries = false }) {
+  const cachedDetail = metadataCache.get(`moviebox:detail:${id}`);
+
+  if (!cachedDetail && suppliedDetailPath) {
+    const isSeries = requireSeries || (season !== undefined && season > 0);
+    const targetSeason = isSeries ? season : 0;
+    const targetEpisode = isSeries ? episode : 0;
+
+    if (isSeries && (targetSeason === undefined || targetEpisode === undefined || targetSeason < 1 || targetEpisode < 1)) {
+      throw new AppError(
+        'Series requests require valid positive integer season and episode parameters.',
+        400
+      );
+    }
+
+    const playback = await getPlayback({
+      subjectId: id,
+      detailPath: suppliedDetailPath,
+      season: targetSeason,
+      episode: targetEpisode,
+    });
+
+    return {
+      id,
+      title: '',
+      detailPath: suppliedDetailPath,
+      isSeries,
+      season: targetSeason,
+      episode: targetEpisode,
+      detail: { id, detailPath: suppliedDetailPath, isSeries, hasResource: true },
+      playback,
+    };
+  }
+
+  const detail = cachedDetail || (await getDetail(id));
   const subjectId = detail.id || detail.subjectId || id;
-  const detailPath = detail.detailPath;
+  const detailPath = suppliedDetailPath || detail.detailPath;
 
   if (!detailPath || typeof detailPath !== 'string') {
     throw new AppError('Upstream detail metadata did not provide a valid detailPath.', 502);
@@ -272,8 +306,8 @@ async function resolvePlaybackContext({ id, season, episode, requireSeries = fal
 /**
  * Resolves playable streams and subtitles for a movie (or series if season & episode supplied).
  */
-export async function resolveSources({ id, season, episode }) {
-  const ctx = await resolvePlaybackContext({ id, season, episode, requireSeries: false });
+export async function resolveSources({ id, detailPath, season, episode }) {
+  const ctx = await resolvePlaybackContext({ id, detailPath, season, episode, requireSeries: false });
 
   if (ctx.playback.streams.length === 0) {
     throw new AppError('No playable streams are available for this title.', 404);
@@ -297,8 +331,8 @@ export async function resolveSources({ id, season, episode }) {
 /**
  * Resolves playable streams and subtitles for a specific series episode.
  */
-export async function resolveEpisode({ id, season, episode }) {
-  const ctx = await resolvePlaybackContext({ id, season, episode, requireSeries: true });
+export async function resolveEpisode({ id, detailPath, season, episode }) {
+  const ctx = await resolvePlaybackContext({ id, detailPath, season, episode, requireSeries: true });
 
   if (ctx.playback.streams.length === 0) {
     throw new AppError(
@@ -325,8 +359,8 @@ export async function resolveEpisode({ id, season, episode }) {
 /**
  * Resolves permitted download options dynamically from verified playback streams.
  */
-export async function resolveDownloads({ id, season, episode }) {
-  const ctx = await resolvePlaybackContext({ id, season, episode, requireSeries: false });
+export async function resolveDownloads({ id, detailPath, season, episode }) {
+  const ctx = await resolvePlaybackContext({ id, detailPath, season, episode, requireSeries: false });
 
   if (ctx.playback.streams.length === 0) {
     throw new AppError('No media streams are available for this title.', 404);
@@ -354,8 +388,8 @@ export async function resolveDownloads({ id, season, episode }) {
 /**
  * Resolves subtitle tracks for a movie or series episode.
  */
-export async function resolveSubtitles({ id, season, episode }) {
-  const ctx = await resolvePlaybackContext({ id, season, episode, requireSeries: false });
+export async function resolveSubtitles({ id, detailPath, season, episode }) {
+  const ctx = await resolvePlaybackContext({ id, detailPath, season, episode, requireSeries: false });
 
   return {
     id: ctx.id,

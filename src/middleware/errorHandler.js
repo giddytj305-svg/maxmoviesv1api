@@ -16,6 +16,10 @@ export function errorHandler(err, req, res, _next) {
     return;
   }
 
+  if (!res.getHeader('Access-Control-Allow-Origin')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+
   let statusCode = 500;
   let message = 'Internal server error';
 

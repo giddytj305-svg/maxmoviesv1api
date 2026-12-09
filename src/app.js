@@ -12,9 +12,45 @@ import { methodNotAllowed, sendSuccess } from './utils/response.js';
 
 const app = express();
 
+const corsOptions = {
+  origin: '*',
+  methods: ['GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'Accept',
+    'Origin',
+    'Range',
+    'Cache-Control',
+    'Pragma',
+  ],
+  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Allow'],
+  maxAge: 86400,
+  optionsSuccessStatus: 204,
+};
+
 app.disable('x-powered-by');
-app.use(helmet());
-app.use(cors());
+
+// Support Chrome Private Network Access preflights when testing from HTTPS/local frontends
+app.use((req, res, next) => {
+  if (req.headers['access-control-request-private-network'] === 'true') {
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  next();
+});
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginOpenerPolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

@@ -46,6 +46,7 @@ export async function getMovieDetails(req, res) {
 
 export async function getSources(req, res) {
   const id = requireStringParam(req.query.id ?? req.query.subjectId, 'id');
+  const detailPath = typeof req.query.detailPath === 'string' ? req.query.detailPath.trim() : undefined;
   const season = parseOptionalIntParam(req.query.season, 'season', 0);
   const episode = parseOptionalIntParam(req.query.episode, 'episode', 0);
 
@@ -53,12 +54,13 @@ export async function getSources(req, res) {
     throw new AppError('Both season and episode must be provided together.', 400);
   }
 
-  const data = await movieboxService.resolveSources({ id, season, episode });
+  const data = await movieboxService.resolveSources({ id, detailPath, season, episode });
   return sendSuccess(res, data);
 }
 
 export async function getEpisodeSources(req, res) {
   const id = requireStringParam(req.query.id ?? req.query.subjectId, 'id');
+  const detailPath = typeof req.query.detailPath === 'string' ? req.query.detailPath.trim() : undefined;
   if (req.query.season === undefined || req.query.season === '') {
     throw new AppError('Missing or empty required parameter: season', 400);
   }
@@ -69,12 +71,13 @@ export async function getEpisodeSources(req, res) {
   const season = parseIntParam(req.query.season, 1, 'season', 1);
   const episode = parseIntParam(req.query.episode, 1, 'episode', 1);
 
-  const data = await movieboxService.resolveEpisode({ id, season, episode });
+  const data = await movieboxService.resolveEpisode({ id, detailPath, season, episode });
   return sendSuccess(res, data);
 }
 
 export async function getDownloads(req, res) {
   const id = requireStringParam(req.query.id ?? req.query.subjectId, 'id');
+  const detailPath = typeof req.query.detailPath === 'string' ? req.query.detailPath.trim() : undefined;
   const season = parseOptionalIntParam(req.query.season, 'season', 0);
   const episode = parseOptionalIntParam(req.query.episode, 'episode', 0);
 
@@ -82,12 +85,13 @@ export async function getDownloads(req, res) {
     throw new AppError('Both season and episode must be provided together.', 400);
   }
 
-  const data = await movieboxService.resolveDownloads({ id, season, episode });
+  const data = await movieboxService.resolveDownloads({ id, detailPath, season, episode });
   return sendSuccess(res, data);
 }
 
 export async function getSubtitles(req, res) {
   const id = requireStringParam(req.query.id ?? req.query.subjectId, 'id');
+  const detailPath = typeof req.query.detailPath === 'string' ? req.query.detailPath.trim() : undefined;
   const season = parseOptionalIntParam(req.query.season, 'season', 0);
   const episode = parseOptionalIntParam(req.query.episode, 'episode', 0);
 
@@ -95,7 +99,7 @@ export async function getSubtitles(req, res) {
     throw new AppError('Both season and episode must be provided together.', 400);
   }
 
-  const data = await movieboxService.resolveSubtitles({ id, season, episode });
+  const data = await movieboxService.resolveSubtitles({ id, detailPath, season, episode });
   return sendSuccess(res, data);
 }
 
